@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NAC2026 — Seminar Analytics Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #06090f;
+    --surface: #0d1117;
+    --surface2: #161c27;
+    --surface3: #1e2738;
+    --border: #222c3d;
+    --accent: #00c9a7;
+    --accent2: #4f8ef7;
+    --accent3: #f7c948;
+    --accent4: #f76f4f;
+    --accent5: #a78bfa;
+    --text: #e8edf5;
+    --text2: #8899b4;
+    --text3: #4f6280;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Sarabun', 'IBM Plex Sans Thai', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .header {
+    background: linear-gradient(135deg, #0d1117 0%, #0a1628 50%, #061520 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 32px 40px 28px;
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 320px; height: 320px;
+    background: radial-gradient(circle, rgba(0,201,167,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(0,201,167,0.1);
+    border: 1px solid rgba(0,201,167,0.3);
+    border-radius: 20px;
+    padding: 5px 14px;
+    font-size: 12px;
+    font-family: 'Chakra Petch', monospace;
+    color: var(--accent);
+    letter-spacing: 0.5px;
+    margin-bottom: 14px;
+  }
+  .header-badge::before { content: '●'; font-size: 8px; }
+  .header-title {
+    font-family: 'Chakra Petch', monospace;
+    font-size: clamp(22px, 3.5vw, 36px);
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.15;
+    margin-bottom: 6px;
+  }
+  .header-title span { color: var(--accent); }
+  .header-meta {
+    display: flex; gap: 24px;
+    margin-top: 18px;
+    flex-wrap: wrap;
+  }
+  .header-meta-item {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 13px; color: var(--text3);
+  }
+  .header-meta-item strong { color: var(--text2); }
+
+  .container {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 32px 32px 60px;
+  }
+
+  .section-title {
+    font-family: 'Chakra Petch', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 16px;
+    margin-top: 40px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 8px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 24px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+  .kpi-card:hover { transform: translateY(-2px); }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--kpi-color, var(--accent)) 0%, transparent 100%);
+  }
+  .kpi-label { font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--text3); margin-bottom: 10px; }
+  .kpi-value { font-family: 'Chakra Petch', monospace; font-size: clamp(28px, 4vw, 42px); font-weight: 700; color: var(--kpi-color, var(--accent)); line-height: 1; margin-bottom: 6px; }
+  .kpi-desc { font-size: 12px; color: var(--text3); }
+  .kpi-sub { font-size: 12px; color: var(--text2); margin-top: 4px; }
+
+  .chart-grid { display: grid; gap: 16px; }
+  .chart-grid-2 { grid-template-columns: repeat(2, 1fr); }
+  .chart-grid-12 { grid-template-columns: 1fr 1.3fr; }
+  .chart-grid-21 { grid-template-columns: 1.8fr 1fr; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card-full { grid-column: 1 / -1; }
+  .card-title { font-family: 'Chakra Petch', monospace; font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 20px; }
+  .card-title span { color: var(--text3); font-size: 11px; font-weight: 400; margin-left: 8px; }
+  .chart-wrap { position: relative; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead tr { border-bottom: 1px solid var(--border); }
+  thead th { text-align: left; padding: 10px 12px; font-family: 'Chakra Petch', monospace; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text3); font-weight: 600; white-space: nowrap; }
+  tbody tr { border-bottom: 1px solid rgba(34,44,61,0.5); transition: background 0.15s; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody td { padding: 10px 12px; color: var(--text2); vertical-align: middle; }
+  .td-name { color: var(--text); font-weight: 500; max-width: 340px; line-height: 1.4; }
+  .td-num { font-family: 'Chakra Petch', monospace; font-size: 14px; font-weight: 600; text-align: right; }
+
+  .rate-bar-wrap { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+  .rate-bar { width: 60px; height: 6px; background: var(--surface3); border-radius: 3px; overflow: hidden; }
+  .rate-bar-fill { height: 100%; border-radius: 3px; }
+
+  .badge { display: inline-block; border-radius: 4px; padding: 2px 8px; font-size: 11px; font-weight: 600; font-family: 'Chakra Petch', monospace; white-space: nowrap; }
+  .badge-onsite { background: rgba(79,142,247,0.12); color: #4f8ef7; }
+  .badge-hybrid-on { background: rgba(167,139,250,0.12); color: #a78bfa; }
+  .badge-hybrid-off { background: rgba(167,139,250,0.07); color: #c4b5fd; }
+  .badge-online { background: rgba(0,201,167,0.12); color: #00c9a7; }
+
+  .totals-row { display: flex; gap: 12px; background: var(--surface2); border-radius: 10px; padding: 14px 18px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+  .totals-item { flex: 1; min-width: 120px; }
+  .totals-label { font-size: 11px; color: var(--text3); margin-bottom: 4px; }
+  .totals-val { font-family: 'Chakra Petch', monospace; font-size: 20px; font-weight: 700; color: var(--accent); }
+
+  .legend { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 16px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  .insights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .insight-card { background: var(--surface2); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 10px; padding: 18px 20px; }
+  .insight-card.blue { border-left-color: #4f8ef7; }
+  .insight-card.yellow { border-left-color: #f7c948; }
+  .insight-card.red { border-left-color: #f76f4f; }
+  .insight-card.purple { border-left-color: #a78bfa; }
+  .insight-icon { font-size: 22px; margin-bottom: 8px; }
+  .insight-title { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  .insight-text { font-size: 12px; color: var(--text2); line-height: 1.6; }
+
+  .footer { text-align: center; padding: 24px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text3); font-family: 'Chakra Petch', monospace; letter-spacing: 0.5px; margin-top: 20px; }
+
+  @media (max-width: 900px) {
+    .chart-grid-2, .chart-grid-12, .chart-grid-21 { grid-template-columns: 1fr; }
+    .container { padding: 20px 16px 40px; }
+    .header { padding: 24px 20px 20px; }
+  }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+  .kpi-card { animation: fadeUp 0.4s ease both; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-badge">NAC2026 · ANALYTICS DASHBOARD</div>
+  <div class="header-title">การประชุมวิชาการประจำปี สวทช. ครั้งที่ <span>21</span></div>
+  <div class="header-title" style="font-size:clamp(14px,2vw,20px); font-weight:400; color:var(--text2); font-family:'Sarabun',sans-serif;">The 21st NSTDA Annual Conference: NAC2026</div>
+  <div class="header-meta">
+    <div class="header-meta-item">📅 <strong>24–28 เมษายน 2569</strong></div>
+    <div class="header-meta-item">📍 <strong>อุทยานวิทยาศาสตร์ประเทศไทย</strong></div>
+    <div class="header-meta-item">🎤 <strong>40 หัวข้อสัมมนา</strong></div>
+    <div class="header-meta-item">⏱ <strong>เปิดรับสมัคร 35 วัน</strong></div>
+  </div>
+</div>
+
+<div class="container">
+
+  <div class="section-title">ตัวเลขสรุปภาพรวม · Key Metrics</div>
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--kpi-color:#00c9a7">
+      <div class="kpi-label">ผู้ลงทะเบียนสัมมนา</div>
+      <div class="kpi-value">6,752</div>
+      <div class="kpi-desc">คน (สำรองที่นั่งทั้งหมด)</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#4f8ef7">
+      <div class="kpi-label">ผู้มาร่วมงานจริง</div>
+      <div class="kpi-value">4,254</div>
+      <div class="kpi-desc">คน (actual attendance)</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#f7c948">
+      <div class="kpi-label">Attendance Rate รวม</div>
+      <div class="kpi-value">63.0<small style="font-size:0.55em">%</small></div>
+      <div class="kpi-desc">อัตราผู้มาจริง vs ลงทะเบียน</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#a78bfa">
+      <div class="kpi-label">หัวข้อสัมมนาทั้งหมด</div>
+      <div class="kpi-value">40</div>
+      <div class="kpi-sub">Onsite 28 · Hybrid 11 · Online 1</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:#f76f4f">
+      <div class="kpi-label">ระยะเวลาเปิดรับสมัคร</div>
+      <div class="kpi-value">35</div>
+      <div class="kpi-desc">วัน (9 มี.ค. – 28 เม.ย. 69)</div>
+    </div>
+  </div>
+
+  <!-- Row 1: Format + Center Pie -->
+  <div class="section-title">สัดส่วนตามรูปแบบและศูนย์</div>
+  <div class="chart-grid chart-grid-12" style="margin-bottom:16px;">
+    <div class="card">
+      <div class="card-title">จำนวนลงทะเบียน & ผู้มาจริง แยกตามรูปแบบการจัด</div>
+      <div class="chart-wrap" style="height:260px;"><canvas id="formatChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">สัดส่วนผู้ลงทะเบียน แยกตามศูนย์</div>
+      <div class="chart-wrap" style="height:260px;"><canvas id="centerPieChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Row 2: Center Rate -->
+  <div class="chart-grid" style="margin-bottom:16px;">
+    <div class="card">
+      <div class="card-title">อัตราการเข้าร่วมจริง (%) แยกตามศูนย์ <span>Attendance Rate by Center — เขียว ≥75% · น้ำเงิน ≥65% · ม่วง ต่ำกว่า</span></div>
+      <div class="chart-wrap" style="height:280px;"><canvas id="centerRateChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Row 3: Top Sessions -->
+  <div class="section-title">หัวข้อที่ได้รับความสนใจสูงสุด</div>
+  <div class="chart-grid chart-grid-21" style="margin-bottom:16px;">
+    <div class="card">
+      <div class="card-title">Top 10 หัวข้อ — จำนวนผู้ลงทะเบียน <span>Onsite + Hybrid Onsite</span></div>
+      <div class="chart-wrap" style="height:320px;"><canvas id="topRegChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Top 10 หัวข้อ — Attendance Rate (%)</div>
+      <div class="chart-wrap" style="height:320px;"><canvas id="topRateChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Row 4: Daily Comparison -->
+  <div class="section-title">Countdown ลงทะเบียนเปรียบเทียบ 4 ปี</div>
+  <div class="chart-grid" style="margin-bottom:16px;">
+    <div class="card">
+      <div class="card-title">จำนวนลงทะเบียนแต่ละวัน นับถอยหลัง 4 ปี <span>aligned by countdown days before event</span></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#f76f4f"></div>NAC2023 (4,526 คน / 45 วัน)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f7c948"></div>NAC2024 (4,266 คน / 31 วัน)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#a78bfa"></div>NAC2025 (6,348 คน / 35 วัน)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#00c9a7"></div>NAC2026 (4,820 คน / 35 วัน)</div>
+      </div>
+      <div class="chart-wrap" style="height:320px;"><canvas id="dailyCompChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Row 5: Annual + Mode Donut -->
+  <div class="chart-grid chart-grid-2" style="margin-bottom:16px;">
+    <div class="card">
+      <div class="card-title">ยอดรวมลงทะเบียนเปรียบเทียบ 4 ปี <span>Total Registrations by Year</span></div>
+      <div class="chart-wrap" style="height:240px;"><canvas id="yearTotalChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">NAC2026 — สัดส่วนลงทะเบียนตามรูปแบบ</div>
+      <div class="chart-wrap" style="height:240px;"><canvas id="modeDonutChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="section-title">รายละเอียดทุกหัวข้อสัมมนา NAC2026</div>
+  <div class="card card-full" style="margin-bottom:16px;">
+    <div class="card-title">ตารางสรุปจำนวนลงทะเบียน & ผู้เข้าร่วมจริง — ทุก 51 sessions</div>
+    <div class="totals-row">
+      <div class="totals-item"><div class="totals-label">รวมลงทะเบียน</div><div class="totals-val">6,752 คน</div></div>
+      <div class="totals-item"><div class="totals-label">รวมผู้มาจริง</div><div class="totals-val" style="color:#4f8ef7">4,254 คน</div></div>
+      <div class="totals-item"><div class="totals-label">Attendance Rate</div><div class="totals-val" style="color:#f7c948">63.0%</div></div>
+      <div class="totals-item"><div class="totals-label">จำนวน sessions</div><div class="totals-val" style="color:#a78bfa">51 rows</div></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Code</th><th>หัวข้อสัมมนา</th><th>ศูนย์</th><th>รูปแบบ</th>
+            <th style="text-align:right">ลงทะเบียน</th><th style="text-align:right">เข้าร่วมจริง</th><th style="text-align:right">Rate</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Insights -->
+  <div class="section-title">Insights & ข้อสังเกตน่าสนใจ</div>
+  <div class="insights-grid">
+    <div class="insight-card">
+      <div class="insight-icon">🏆</div>
+      <div class="insight-title">Session ดาวเด่น: NAC-07 Net Zero</div>
+      <div class="insight-text">"เปลี่ยนวิถีชีวิตพลิกเกมเศรษฐกิจด้วย Net Zero" มีผู้สนใจลงทะเบียนมากที่สุด <strong style="color:#00c9a7">579 คน</strong> มาจริง 392 คน สะท้อนความต้องการสูงด้าน Net Zero policy</div>
+    </div>
+    <div class="insight-card blue">
+      <div class="insight-icon">🎯</div>
+      <div class="insight-title">NAC-22: Digital Net Zero — Rate สูงสุดใน Top Register</div>
+      <div class="insight-text">"เครื่องมือดิจิทัลสู่ Net Zero" ลงทะเบียน 420 คน มาจริง 350 คน คิดเป็น <strong style="color:#4f8ef7">83.3%</strong> — สูงที่สุดในกลุ่ม Top 10 แสดงความตั้งใจแน่วแน่ของผู้เข้าร่วม</div>
+    </div>
+    <div class="insight-card yellow">
+      <div class="insight-icon">📡</div>
+      <div class="insight-title">Online Hybrid: ผู้ชมเกิน Quota ถึง 3 sessions</div>
+      <div class="insight-text">NAC-05-online (113/103), NAC-08-online (86/84), NAC-13-online (50/33) มีผู้เข้าร่วมจริงเกินจำนวนที่ลงทะเบียน — ช่องทาง Online มีศักยภาพขยายฐานผู้ชมได้อีก</div>
+    </div>
+    <div class="insight-card red">
+      <div class="insight-icon">⚡</div>
+      <div class="insight-title">พฤติกรรม Last-Minute Register: 27% ใน 4 วันสุดท้าย</div>
+      <div class="insight-text">NAC2026 มีการลงทะเบียนกระจุกตัวใน 4 วันก่อนงาน + Day1 รวม <strong style="color:#f76f4f">~1,306 คน</strong> (27%) โดยเฉพาะ Day4 สูงถึง 643 คน ในวันเดียว</div>
+    </div>
+    <div class="insight-card purple">
+      <div class="insight-icon">🐟</div>
+      <div class="insight-title">BIOTEC & เกษตร-อาหารยังแรง</div>
+      <div class="insight-text">ศูนย์ BIOTEC รวม 1,304 คน เป็นอันดับ 2 รอง MTEC NAC-25 (เพาะเลี้ยงสัตว์น้ำ) ติด Top 3 ด้วยยอด 344 คน และ NAC-43 (โพรไบโอติก) มี Rate สูงถึง 60.6%</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">📉</div>
+      <div class="insight-title">NAC2026 vs NAC2025: ลดลง ~24%</div>
+      <div class="insight-text">ยอดลงทะเบียน NAC2026 ที่ 4,820 คน (35 วัน) น้อยกว่า NAC2025 ที่ 6,348 คน ในระยะเวลาเท่ากัน ต้องวิเคราะห์เพิ่มเติมว่าเกิดจากการแข่งขันกับงานอื่น รูปแบบงาน หรือการประชาสัมพันธ์</div>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+  NAC2026 — The 21st NSTDA Annual Conference · Data as of 29 April 2026 · สวทช. Internal Reporting Dashboard
+</div>
+
+<script>
+const C = { a:'#00c9a7', b:'#4f8ef7', c:'#f7c948', d:'#f76f4f', e:'#a78bfa', t2:'#8899b4', t3:'#4f6280' };
+const grid = 'rgba(34,44,61,0.8)';
+Chart.defaults.color = C.t2;
+Chart.defaults.font.family = "'Chakra Petch','Sarabun',sans-serif";
+Chart.defaults.font.size = 11;
+
+const sessions = [
+  {no:1,code:'NAC-01',name:'ขับเคลื่อนประเทศไทยสู่เศรษฐกิจคาร์บอนต่ำ',center:'ENTEC',fmt:'Onsite',reg:320,att:190},
+  {no:2,code:'NAC-02',name:'Biochar Consortium ครั้งที่ 4: ห่วงโซ่คุณค่าของไบโอชาร์',center:'MTEC',fmt:'Hybrid Onsite',reg:158,att:95},
+  {no:3,code:'NAC-02 [Online]',name:'[Online] Biochar Consortium ครั้งที่ 4',center:'MTEC',fmt:'Hybrid Online',reg:150,att:113},
+  {no:4,code:'NAC-03',name:'Sustainable Aviation Fuel (SAF) Transition',center:'MTEC',fmt:'Onsite',reg:121,att:64},
+  {no:5,code:'NAC-04',name:'ลดคาร์บอนด้วยสติ: นวัตกรรม DSM',center:'MTEC',fmt:'Onsite',reg:61,att:40},
+  {no:6,code:'NAC-05',name:'ถอดรหัสวิกฤตไมโครพลาสติกไทย',center:'NANOTEC',fmt:'Hybrid Onsite',reg:83,att:44},
+  {no:7,code:'NAC-05 [Online]',name:'[Online] ถอดรหัสวิกฤตไมโครพลาสติกไทย',center:'NANOTEC',fmt:'Hybrid Online',reg:103,att:106},
+  {no:8,code:'NAC-06 [Online]',name:'[Online] Emerging Micropollutants in the Environment',center:'MTEC',fmt:'Online Only',reg:67,att:69},
+  {no:9,code:'NAC-07',name:'เปลี่ยนวิถีชีวิตพลิกเกมเศรษฐกิจด้วย Net Zero',center:'MTEC',fmt:'Onsite',reg:579,att:392},
+  {no:10,code:'NAC-08',name:'การปรับตัวของเกษตรกรในการปลูกข้าว Climate change',center:'CO-RDIM (สท.)',fmt:'Hybrid Onsite',reg:133,att:89},
+  {no:11,code:'NAC-08 [Online]',name:'[Online] การปรับตัวของเกษตรกรปลูกข้าว',center:'CO-RDIM (สท.)',fmt:'Hybrid Online',reg:84,att:86},
+  {no:12,code:'NAC-09',name:'FlavorSERP: แพลตฟอร์มนวัตกรรมกลิ่นรส',center:'BIOTEC',fmt:'Onsite',reg:115,att:63},
+  {no:13,code:'NAC-10',name:'วัสดุนาโนที่เป็นมิตรต่อสิ่งแวดล้อม',center:'NANOTEC',fmt:'Onsite',reg:97,att:51},
+  {no:14,code:'NAC-11',name:'Sustainable biomass nexus',center:'MTEC',fmt:'Onsite',reg:126,att:59},
+  {no:15,code:'NAC-12',name:'ชี้เป้าฝุ่นแม่นยำ – ติดตามแก้ไข PM2.5',center:'NANOTEC',fmt:'Onsite',reg:140,att:89},
+  {no:16,code:'NAC-13',name:'ไผ่: เมล็ดพันธุ์แห่งการพัฒนา Nature Positive',center:'CO-RDIM (RNS)',fmt:'Hybrid Onsite',reg:90,att:52},
+  {no:17,code:'NAC-13 [Online]',name:'[Online] ไผ่: Nature Positive และเศรษฐกิจชุมชน',center:'CO-RDIM (RNS)',fmt:'Hybrid Online',reg:33,att:50},
+  {no:18,code:'NAC-14',name:'Beyond the Box: The Future of Packaging Labels',center:'MTEC',fmt:'Onsite',reg:61,att:28},
+  {no:19,code:'NAC-15',name:'โรงเรือนอัจฉริยะและโรงงานผลิตพืช',center:'BIOTEC',fmt:'Onsite',reg:145,att:89},
+  {no:20,code:'NAC-16',name:'ข้าวคาร์บอนต่ำและพันธุ์ข้าวรักษ์โลก',center:'BIOTEC',fmt:'Onsite',reg:140,att:66},
+  {no:21,code:'NAC-17',name:'การยกระดับระบบประปาหมู่บ้าน SDG 6',center:'NANOTEC',fmt:'Hybrid Onsite',reg:92,att:68},
+  {no:22,code:'NAC-17 [Online]',name:'[Online] การยกระดับระบบประปาหมู่บ้าน',center:'NANOTEC',fmt:'Hybrid Online',reg:31,att:25},
+  {no:23,code:'NAC-18',name:'Green Steel: Sustainable Engineering Material',center:'MTEC',fmt:'Hybrid Onsite',reg:127,att:60},
+  {no:24,code:'NAC-18 [Online]',name:'[Online] Green Steel',center:'MTEC',fmt:'Hybrid Online',reg:33,att:25},
+  {no:25,code:'NAC-19',name:'บทบาทธนาคารอาหารในการขับเคลื่อนสังคมไทย',center:'CO-OSPM',fmt:'Hybrid Onsite',reg:75,att:53},
+  {no:26,code:'NAC-19 [Online]',name:'[Online] บทบาทธนาคารอาหาร',center:'CO-OSPM',fmt:'Hybrid Online',reg:44,att:30},
+  {no:27,code:'NAC-20',name:'Wood and Bamboo as Sustainable Construction',center:'MTEC',fmt:'Hybrid Onsite',reg:62,att:39},
+  {no:28,code:'NAC-20 [Online]',name:'[Online] Wood and Bamboo Construction',center:'MTEC',fmt:'Hybrid Online',reg:61,att:33},
+  {no:29,code:'NAC-21',name:'ปฏิวัติสุขภาพจากภายใน: ออกแบบสุขภาพลำไส้',center:'BIOTEC',fmt:'Onsite',reg:149,att:76},
+  {no:30,code:'NAC-22',name:'เครื่องมือดิจิทัลสู่ Net Zero: จัดการคาร์บอน',center:'NECTEC',fmt:'Onsite',reg:420,att:350},
+  {no:31,code:'NAC-23',name:'Circular Economy as a Business Opportunity',center:'MTEC',fmt:'Onsite',reg:240,att:107},
+  {no:32,code:'NAC-24',name:'Climate Justice & Greenwashing: From Lab to Law',center:'CO-ผช.ผพว.',fmt:'Onsite',reg:140,att:77},
+  {no:33,code:'NAC-25',name:'เทคโนโลยีและนวัตกรรมการเพาะเลี้ยงสัตว์น้ำ',center:'BIOTEC',fmt:'Onsite',reg:344,att:268},
+  {no:34,code:'NAC-27',name:'CCUS และการกำจัดคาร์บอนในการปฏิบัติจริง',center:'NANOTEC',fmt:'Onsite',reg:159,att:85},
+  {no:35,code:'NAC-28',name:'ความก้าวหน้าของเทคโนโลยี CCUS',center:'NANOTEC',fmt:'Onsite',reg:138,att:58},
+  {no:36,code:'NAC-29',name:'การพัฒนาอุตสาหกรรมไทยด้วยนวัตกรรมสีเขียว',center:'NANOTEC',fmt:'Onsite',reg:159,att:83},
+  {no:37,code:'NAC-30',name:'เทคโนโลยีวัสดุขั้นสูงเพื่ออุตสาหกรรมสีเขียว',center:'CO-RDIM (RMN)',fmt:'Onsite',reg:127,att:66},
+  {no:38,code:'NAC-31',name:'จากห้องปฏิบัติการสู่การใช้งาน: เทคโนโลยีเอนไซม์',center:'BIOTEC',fmt:'Onsite',reg:142,att:83},
+  {no:39,code:'NAC-32',name:'CE Design in Action: พลิกโฉมอุตสาหกรรมไทย',center:'MTEC',fmt:'Hybrid Onsite',reg:136,att:69},
+  {no:40,code:'NAC-32 [Online]',name:'[Online] CE Design in Action',center:'MTEC',fmt:'Hybrid Online',reg:99,att:54},
+  {no:41,code:'NAC-33',name:'วิศวกรรมเพื่ออนาคต: การผลิตยุคใหม่',center:'MTEC',fmt:'Onsite',reg:82,att:47},
+  {no:42,code:'NAC-34',name:'Safety Standard on Nanotechnology',center:'NANOTEC',fmt:'Hybrid Onsite',reg:48,att:48},
+  {no:43,code:'NAC-34 [Online]',name:'[Online] Safety Standard on Nanotechnology',center:'NANOTEC',fmt:'Hybrid Online',reg:45,att:19},
+  {no:44,code:'NAC-35',name:'The Great Shift: ยานยนต์สู่เครื่องมือแพทย์',center:'CO-RDIM (RNS)',fmt:'Onsite',reg:160,att:93},
+  {no:45,code:'NAC-36',name:'ฐานข้อมูลวัฏจักรชีวิตแห่งชาติ',center:'MTEC',fmt:'Onsite',reg:156,att:94},
+  {no:46,code:'NAC-37',name:'บริการส่งเสริมนวัตกรรม ESG',center:'CO-RDIM (ส่งเสริม)',fmt:'Hybrid Onsite',reg:121,att:62},
+  {no:47,code:'NAC-37 [Online]',name:'[Online] บริการส่งเสริมนวัตกรรม ESG',center:'CO-RDIM (ส่งเสริม)',fmt:'Hybrid Online',reg:40,att:41},
+  {no:48,code:'NAC-39',name:'เซมิคอนดักเตอร์สู่เศรษฐกิจสีเขียว',center:'CO-TMEC',fmt:'Onsite',reg:127,att:73},
+  {no:49,code:'NAC-40',name:'โรงไฟฟ้าไทยกับการเปลี่ยนผ่านสู่ Carbon Neutral',center:'MTEC',fmt:'Onsite',reg:120,att:63},
+  {no:50,code:'NAC-41',name:'เจาะลึกนวัตกรรมสู้ภัย ASF: วัคซีนต้นแบบสุกร',center:'BIOTEC',fmt:'Onsite',reg:114,att:76},
+  {no:51,code:'NAC-43',name:'เทคโนโลยีและนวัตกรรมโพรไบโอติก',center:'BIOTEC',fmt:'Onsite',reg:155,att:94},
+];
+
+// Render table
+const tbody = document.getElementById('tableBody');
+sessions.forEach(s => {
+  const rate = (s.att / s.reg * 100).toFixed(1);
+  const rn = parseFloat(rate);
+  let badge = '';
+  if (s.fmt === 'Onsite') badge = '<span class="badge badge-onsite">Onsite</span>';
+  else if (s.fmt === 'Hybrid Onsite') badge = '<span class="badge badge-hybrid-on">Hybrid Onsite</span>';
+  else if (s.fmt === 'Hybrid Online') badge = '<span class="badge badge-hybrid-off">Hybrid Online</span>';
+  else badge = '<span class="badge badge-online">Online Only</span>';
+  const rc = rn >= 80 ? C.a : rn >= 60 ? C.c : rn >= 40 ? C.b : C.d;
+  tbody.innerHTML += `<tr>
+    <td style="color:var(--text3);font-size:11px">${s.no}</td>
+    <td style="font-family:'Chakra Petch',monospace;font-size:11px;color:var(--text3);white-space:nowrap">${s.code}</td>
+    <td class="td-name">${s.name}</td>
+    <td style="font-size:11px;color:var(--text3);white-space:nowrap">${s.center}</td>
+    <td>${badge}</td>
+    <td class="td-num" style="color:#00c9a7">${s.reg.toLocaleString()}</td>
+    <td class="td-num" style="color:#4f8ef7">${s.att.toLocaleString()}</td>
+    <td><div class="rate-bar-wrap"><div class="rate-bar"><div class="rate-bar-fill" style="width:${Math.min(rn,100)}%;background:${rc}"></div></div><span style="font-family:'Chakra Petch',monospace;font-size:12px;color:${rc};min-width:40px;text-align:right">${rate}%</span></div></td>
+  </tr>`;
+});
+
+// Chart 1: Format Bar
+new Chart(document.getElementById('formatChart'), {
+  type:'bar',
+  data:{
+    labels:['Onsite (28)','Hybrid Onsite (11)','Hybrid Online (11)','Online Only (1)'],
+    datasets:[
+      {label:'ลงทะเบียน',data:[4837,1125,723,67],backgroundColor:'rgba(79,142,247,0.75)',borderRadius:6},
+      {label:'เข้าร่วมจริง',data:[2924,679,582,69],backgroundColor:'rgba(0,201,167,0.75)',borderRadius:6},
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{color:C.t2}}},scales:{x:{grid:{color:grid},ticks:{color:C.t2}},y:{grid:{color:grid},ticks:{color:C.t2}}}}
+});
+
+// Chart 2: Center Pie
+new Chart(document.getElementById('centerPieChart'), {
+  type:'doughnut',
+  data:{
+    labels:['MTEC (2,439)','BIOTEC (1,304)','NANOTEC (1,095)','NECTEC (420)','ENTEC (320)','CO-RDIM ต่างๆ (661)','อื่นๆ (513)'],
+    datasets:[{data:[2439,1304,1095,420,320,661,513],backgroundColor:['#4f8ef7','#00c9a7','#a78bfa','#f7c948','#f76f4f','#38bdf8','#fb923c'],borderWidth:2,borderColor:'#0d1117'}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:C.t2,font:{size:10},padding:8}}}}
+});
+
+// Chart 3: Center Rate
+const crData = [
+  {c:'NECTEC',r:83.3},{c:'CO-RDIM (สท.)',r:80.6},{c:'CO-OSPM',r:69.7},
+  {c:'CO-RDIM (RNS)',r:68.9},{c:'NANOTEC',r:61.7},{c:'BIOTEC',r:62.5},
+  {c:'MTEC',r:59.5},{c:'ENTEC',r:59.4},{c:'CO-TMEC',r:57.5},
+  {c:'CO-RDIM (RMN)',r:52.0},{c:'CO-ผช.ผพว.',r:55.0}
+].sort((a,b)=>b.r-a.r);
+new Chart(document.getElementById('centerRateChart'), {
+  type:'bar',
+  data:{
+    labels:crData.map(d=>d.c),
+    datasets:[{label:'Attendance Rate (%)',data:crData.map(d=>d.r),backgroundColor:crData.map(d=>d.r>=75?'rgba(0,201,167,0.8)':d.r>=65?'rgba(79,142,247,0.7)':'rgba(167,139,250,0.6)'),borderRadius:6}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:grid},ticks:{color:C.t2,font:{size:10}}},y:{grid:{color:grid},ticks:{color:C.t2},min:40,max:92}}}
+});
+
+// Chart 4: Top 10 Registration
+const onsites = sessions.filter(s=>s.fmt==='Onsite'||s.fmt==='Hybrid Onsite').sort((a,b)=>b.reg-a.reg).slice(0,10);
+new Chart(document.getElementById('topRegChart'), {
+  type:'bar',
+  data:{
+    labels:onsites.map(s=>s.code),
+    datasets:[
+      {label:'ลงทะเบียน',data:onsites.map(s=>s.reg),backgroundColor:'rgba(79,142,247,0.75)',borderRadius:4},
+      {label:'เข้าร่วมจริง',data:onsites.map(s=>s.att),backgroundColor:'rgba(0,201,167,0.75)',borderRadius:4},
+    ]
+  },
+  options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'top',labels:{color:C.t2,font:{size:10}}},
+      tooltip:{callbacks:{title:ctx=>onsites[ctx[0].dataIndex].name}}},
+    scales:{x:{grid:{color:grid},ticks:{color:C.t2}},y:{grid:{color:grid},ticks:{color:C.t2,font:{size:11}}}}}
+});
+
+// Chart 5: Top Rate
+const rated = sessions.map(s=>({...s,rate:parseFloat((s.att/s.reg*100).toFixed(1))})).sort((a,b)=>b.rate-a.rate).slice(0,10);
+new Chart(document.getElementById('topRateChart'), {
+  type:'bar',
+  data:{
+    labels:rated.map(s=>s.code.length>16?s.code.slice(0,16)+'…':s.code),
+    datasets:[{label:'Rate (%)',data:rated.map(s=>s.rate),backgroundColor:rated.map(s=>s.rate>=100?'rgba(247,201,72,0.9)':'rgba(0,201,167,0.75)'),borderRadius:4}]
+  },
+  options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{title:ctx=>rated[ctx[0].dataIndex].name,label:ctx=>`Rate: ${ctx.parsed.x}% (${rated[ctx[0].dataIndex].att}/${rated[ctx[0].dataIndex].reg})`}}},
+    scales:{x:{grid:{color:grid},ticks:{color:C.t2},min:60},y:{grid:{color:grid},ticks:{color:C.t2,font:{size:10}}}}}
+});
+
+// Chart 6: Daily Comparison
+const labels51=[];
+for(let i=46;i>=1;i--) labels51.push(`-${i}`);
+labels51.push('D1','D2','D3','D4','D5');
+
+function padL(arr,len){const o=new Array(len).fill(null);const s=len-arr.length;arr.forEach((v,i)=>{o[s+i]=v;});return o;}
+
+const d23=[7,12,14,2,3,5,17,16,10,30,7,6,19,18,47,37,134,50,7,11,156,168,115,154,51,37,162,254,243,236,186,66,37,158,155,191,179,182,44,44,226,293,398,266,73];
+const d24=[35,5,2,24,84,71,116,101,45,38,283,244,127,114,91,44,26,118,133,183,173,252,63,60,226,237,301,612,387,70];
+const d25=[54,100,98,147,32,20,114,245,220,157,165,43,42,136,277,194,162,207,70,57,208,251,260,314,296,69,124,405,414,669,389,386,2,7,14];
+const d26=[24,29,19,11,10,6,1,23,39,41,36,23,5,5,24,20,60,47,68,15,9,72,64,82,90,94,19,25,58,126,161,153,183,27,29,13,16,25,204,165,43,32,302,273,243,307,381,60,91,643,324];
+
+new Chart(document.getElementById('dailyCompChart'), {
+  type:'line',
+  data:{
+    labels:labels51,
+    datasets:[
+      {label:'NAC2023',data:padL(d23,51),borderColor:C.d,backgroundColor:'rgba(247,111,79,0.06)',tension:0.3,pointRadius:0,borderWidth:1.5},
+      {label:'NAC2024',data:padL(d24,51),borderColor:C.c,backgroundColor:'rgba(247,201,72,0.06)',tension:0.3,pointRadius:0,borderWidth:1.5},
+      {label:'NAC2025',data:padL(d25,51),borderColor:C.e,backgroundColor:'rgba(167,139,250,0.06)',tension:0.3,pointRadius:0,borderWidth:1.5},
+      {label:'NAC2026',data:padL(d26,51),borderColor:C.a,backgroundColor:'rgba(0,201,167,0.1)',tension:0.3,pointRadius:2,borderWidth:2.5,fill:true},
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{position:'top',labels:{color:C.t2,usePointStyle:true}},tooltip:{mode:'index',intersect:false}},
+    scales:{x:{grid:{color:grid},ticks:{color:C.t3,maxRotation:0,maxTicksLimit:18}},y:{grid:{color:grid},ticks:{color:C.t2}}}}
+});
+
+// Chart 7: Year Totals
+new Chart(document.getElementById('yearTotalChart'), {
+  type:'bar',
+  data:{
+    labels:['NAC2023\n(45 วัน)','NAC2024\n(31 วัน)','NAC2025\n(35 วัน)','NAC2026\n(35 วัน)'],
+    datasets:[{label:'ยอดลงทะเบียน (คน)',data:[4526,4266,6348,4820],backgroundColor:['rgba(247,111,79,0.6)','rgba(247,201,72,0.6)','rgba(167,139,250,0.6)','rgba(0,201,167,0.8)'],borderRadius:8}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.parsed.y.toLocaleString()} คน`}}},scales:{x:{grid:{color:grid},ticks:{color:C.t2}},y:{grid:{color:grid},ticks:{color:C.t2}}}}
+});
+
+// Chart 8: Mode Donut
+new Chart(document.getElementById('modeDonutChart'), {
+  type:'doughnut',
+  data:{
+    labels:['Onsite (4,837 คน)','Hybrid Onsite (1,125)','Hybrid Online (723)','Online Only (67)'],
+    datasets:[{data:[4837,1125,723,67],backgroundColor:['rgba(79,142,247,0.85)','rgba(167,139,250,0.8)','rgba(167,139,250,0.4)','rgba(0,201,167,0.8)'],borderWidth:2,borderColor:'#0d1117'}]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:C.t2,font:{size:10},padding:8}}}}
+});
+</script>
+</body>
+</html>
